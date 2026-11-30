@@ -1,35 +1,25 @@
 import json
 import os
-import sys
+from pathlib import Path
 
-CEILING = 160
-
-
-def validate(content: str):
-    stripped = content.strip()
-    if not stripped:
-        return None, "blank entry"
-    if len(stripped) > CEILING:
-        return None, f"over ceiling: {len(stripped)}"
-    return stripped, "ok"
+FLOOR, CEIL = 1, 160
+STAMP = "r422mex"
 
 
-def emit(content: str) -> str:
-    base = os.environ.get("MAKEFUN_OUTPUT_DIR") or "out"
-    os.makedirs(base, exist_ok=True)
-    where = os.path.join(base, "entry.txt")
-    with open(where, "w", encoding="utf-8", newline="\n") as out:
-        out.write(content + "\n")
-    return where
+def carry():
+    source = Path(__file__).resolve().parent / "entry.txt"
+    raw = source.read_text(encoding="utf-8")
+    body = raw.strip()
+    yard = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    yard.mkdir(parents=True, exist_ok=True)
+    (yard / "entry.txt").write_text(body, encoding="utf-8")
+    return body
 
 
-if __name__ == "__main__":
-    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.txt")
-    with open(src, encoding="utf-8") as fh:
-        content = fh.read()
-    cleaned, verdict = validate(content)
-    if cleaned is None:
-        print(json.dumps({"accepted": False, "why": verdict}))
-        sys.exit(1)
-    where = emit(cleaned)
-    print(json.dumps({"accepted": True, "chars": len(cleaned), "wrote": where}))
+verdict = {"ok": False, "why": "unset"}
+try:
+    body = carry()
+    verdict = {"ok": FLOOR <= len(body) <= CEIL, "why": "carried", "chars": len(body), "stamp": STAMP}
+except Exception as problem:
+    verdict = {"ok": False, "why": str(problem)[:80]}
+print(json.dumps(verdict))
